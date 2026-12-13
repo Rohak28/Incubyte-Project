@@ -42,6 +42,7 @@ export function App() {
   });
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [timelineFilter, setTimelineFilter] = useState<'upcoming' | 'all' | 'completed'>('upcoming');
+  const [sortBy, setSortBy] = useState<'date' | 'price-asc' | 'price-desc' | 'seats'>('date');
 
   const [bookingEvent, setBookingEvent] = useState<EventItem | null>(null);
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null);
@@ -514,19 +515,55 @@ export function App() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {events.map((evt) => (
-                  <EventCard
-                    key={evt.id}
-                    event={evt}
-                    isAdmin={isAdmin}
-                    onBook={setBookingEvent}
-                    onEdit={setEditingEvent}
-                    onDelete={handleDeleteEvent}
-                    onAddSeats={handleAddSeats}
-                  />
-                ))}
-              </div>
+              <>
+                <div className="flex items-center justify-between text-sm text-slate-600">
+                  <span>
+                    Showing <strong className="text-slate-900">{events.length}</strong>{' '}
+                    {events.length === 1 ? 'event' : 'events'}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="sort-select" className="text-xs text-slate-500">
+                      Sort by:
+                    </label>
+                    <select
+                      id="sort-select"
+                      value={sortBy}
+                      onChange={(e) =>
+                        setSortBy(e.target.value as 'date' | 'price-asc' | 'price-desc' | 'seats')
+                      }
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="date">Soonest First</option>
+                      <option value="price-asc">Price: Low to High</option>
+                      <option value="price-desc">Price: High to Low</option>
+                      <option value="seats">Most Seats Available</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {[...events]
+                    .sort((a, b) => {
+                      if (sortBy === 'price-asc') return a.ticketPrice - b.ticketPrice;
+                      if (sortBy === 'price-desc') return b.ticketPrice - a.ticketPrice;
+                      if (sortBy === 'seats') return b.seatsAvailable - a.seatsAvailable;
+                      return (
+                        new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime()
+                      );
+                    })
+                    .map((evt) => (
+                      <EventCard
+                        key={evt.id}
+                        event={evt}
+                        isAdmin={isAdmin}
+                        onBook={setBookingEvent}
+                        onEdit={setEditingEvent}
+                        onDelete={handleDeleteEvent}
+                        onAddSeats={handleAddSeats}
+                      />
+                    ))}
+                </div>
+              </>
             )}
           </div>
         ) : (

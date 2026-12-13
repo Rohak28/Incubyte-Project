@@ -263,4 +263,41 @@ describe('Bookings & Seats API', () => {
     expect(cancelRes.status).toBe(400);
     expect(cancelRes.body.error).toMatch(/started/i);
   });
+
+  it('prevents overselling when two users book the last seats concurrently', async () => {
+    const app = createApp(dbHandle.db);
+
+    const eventRes = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        eventCode: 'CONC-1',
+        name: 'Final 3 Seats Show',
+        venue: 'Intimate Club',
+        category: 'concert',
+        dateTime: futureDate(4),
+        ticketPrice: 90,
+        seatsAvailable: 3,
+      });
+    const eventId = eventRes.body.event.id;
+
+    const [res1, res2] = await Promise.all([
+      request(app)
+        .post(`/api/events/${eventId}/book`)
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ tickets: 2 }),
+      request(app)
+        .post(`/api/events/${eventId}/book`)
+        .set('Authorization', `Bearer ${otherUserToken}`)
+        .send({ tickets: 2 }),
+    ]);
+
+    const statuses = [res1.status, res2.status].sort();
+    expect(statuses).toEqual([201, 400]);
+
+    const eventsRes = await request(app)
+      .get('/api/events')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(eventsRes.body.events[0].seatsAvailable).toBe(1);
+  });
 });
