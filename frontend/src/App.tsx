@@ -275,24 +275,82 @@ export function App() {
 
         {activeTab === 'events' ? (
           <div className="space-y-6">
-            {/* Page Heading + Admin Create Button */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h1 className="text-2xl font-bold text-slate-900">Upcoming Events</h1>
-                <p className="text-sm text-slate-500">
-                  Browse live concerts, conferences, sports, and theatre shows.
-                </p>
+            {/* Hero Banner */}
+            <div className="relative rounded-3xl overflow-hidden bg-slate-950 text-white shadow-lg">
+              <img
+                src="/images/concert.jpg"
+                alt="StagePass Live Events"
+                className="absolute inset-0 w-full h-full object-cover opacity-45"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-indigo-950/75 to-transparent" />
+
+              <div className="relative z-10 px-6 py-8 sm:px-10 sm:py-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div className="max-w-xl space-y-2">
+                  <span className="inline-block px-3 py-1 rounded-full bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 text-xs font-semibold uppercase tracking-wider">
+                    Live Experiences
+                  </span>
+                  <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+                    Discover Upcoming Events
+                  </h1>
+                  <p className="text-slate-200 text-sm sm:text-base">
+                    Browse concerts, tech summits, championship sports, and theatre shows with instant seat confirmation.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 text-center min-w-[105px]">
+                    <p className="text-2xl font-bold">{events.length}</p>
+                    <p className="text-xs text-slate-300">Events Listed</p>
+                  </div>
+                  <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 text-center min-w-[105px]">
+                    <p className="text-2xl font-bold">
+                      {events.reduce((sum, e) => sum + e.seatsAvailable, 0)}
+                    </p>
+                    <p className="text-xs text-slate-300">Seats Open</p>
+                  </div>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => setShowCreateModal(true)}
+                      className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-lg transition"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Create Event
+                    </button>
+                  )}
+                </div>
               </div>
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(true)}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition self-start sm:self-auto"
-                >
-                  <Plus className="w-4 h-4" />
-                  Create Event
-                </button>
-              )}
+            </div>
+
+            {/* Category Quick Pills */}
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { label: 'All Events', value: '' },
+                { label: 'Concerts', value: 'concert' },
+                { label: 'Conferences', value: 'conference' },
+                { label: 'Sports', value: 'sports' },
+                { label: 'Theatre', value: 'theatre' },
+              ].map((cat) => {
+                const active = (filters.category || '') === cat.value;
+                return (
+                  <button
+                    key={cat.label}
+                    type="button"
+                    onClick={() => {
+                      const next = { ...filters, category: cat.value };
+                      setFilters(next);
+                      loadEvents(next);
+                    }}
+                    className={`px-4 py-1.5 rounded-full text-sm font-medium transition ${
+                      active
+                        ? 'bg-indigo-600 text-white shadow-sm'
+                        : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                );
+              })}
             </div>
 
             {/* Search & Filter Panel */}
