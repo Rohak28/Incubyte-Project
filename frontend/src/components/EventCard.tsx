@@ -74,7 +74,7 @@ export const EventCard: React.FC<EventCardProps> = ({
           {/* Bottom Price & Status */}
           <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2">
             <span className="inline-flex items-baseline gap-1 px-3 py-1 rounded-lg bg-white/95 backdrop-blur-sm text-slate-900 font-bold text-base shadow">
-              ${event.ticketPrice.toFixed(2)}
+              ₹{event.ticketPrice.toFixed(2)}
               <span className="text-[11px] font-normal text-slate-500">/ ticket</span>
             </span>
 

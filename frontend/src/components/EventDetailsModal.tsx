@@ -98,7 +98,7 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
             <div className="flex items-center gap-2.5">
               <Ticket className="w-4 h-4 text-indigo-500 shrink-0" />
               <span>
-                <strong>${event.ticketPrice.toFixed(2)}</strong> per ticket
+                <strong>₹{event.ticketPrice.toFixed(2)}</strong> per ticket
               </span>
             </div>
           </div>

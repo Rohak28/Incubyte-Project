@@ -124,7 +124,7 @@ export async function downloadTicketPdf(booking: BookingItem, user?: User | null
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(79, 70, 229);
-  doc.text(`$${booking.totalPrice.toFixed(2)}`, 72, y + 5.5);
+  doc.text(`Rs. ${booking.totalPrice.toFixed(2)}`, 72, y + 5.5);
 
   // QR Code Box on Right
   doc.setFillColor(248, 250, 252);

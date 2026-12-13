@@ -58,7 +58,7 @@ export const ETicketModal: React.FC<ETicketModalProps> = ({ booking, user, onClo
       `Venue: ${booking.venue}`,
       `Date: ${new Date(booking.eventDateTime).toLocaleString()}`,
       `Attendee: ${attendeeName}`,
-      `Seats: ${booking.tickets} | Total Paid: $${booking.totalPrice.toFixed(2)}`,
+      `Seats: ${booking.tickets} | Total Paid: ₹${booking.totalPrice.toFixed(2)}`,
       `Status: ${booking.status.toUpperCase()}`,
     ]
       .filter(Boolean)
@@ -166,7 +166,7 @@ export const ETicketModal: React.FC<ETicketModalProps> = ({ booking, user, onClo
                     Total Paid
                   </p>
                   <p className="text-sm font-bold text-indigo-600">
-                    ${booking.totalPrice.toFixed(2)}
+                    ₹{booking.totalPrice.toFixed(2)}
                   </p>
                 </div>
               </div>

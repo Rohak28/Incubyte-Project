@@ -172,7 +172,7 @@ export const AdminEventModal: React.FC<AdminEventModalProps> = ({
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
-                Ticket Price ($)
+                Ticket Price (₹)
               </label>
               <input
                 type="number"

@@ -88,7 +88,7 @@ export const MyBookings: React.FC<MyBookingsProps> = ({ bookings, user, onCancel
                     {booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'}
                   </p>
                   <p className="text-xl font-bold text-slate-900">
-                    ${booking.totalPrice.toFixed(2)}
+                    ₹{booking.totalPrice.toFixed(2)}
                   </p>
                 </div>
 

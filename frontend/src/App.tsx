@@ -606,7 +606,7 @@ export function App() {
               {showAdvancedFilters && (
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-3 border-t border-slate-100">
                   <div>
-                    <label className="block text-xs text-slate-500 mb-1">Min Price ($)</label>
+                    <label className="block text-xs text-slate-500 mb-1">Min Price (₹)</label>
                     <input
                       type="number"
                       min={0}
@@ -616,7 +616,7 @@ export function App() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-500 mb-1">Max Price ($)</label>
+                    <label className="block text-xs text-slate-500 mb-1">Max Price (₹)</label>
                     <input
                       type="number"
                       min={0}

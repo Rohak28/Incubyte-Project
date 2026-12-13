@@ -178,13 +178,13 @@ export const BookModal: React.FC<BookModalProps> = ({ event, user, onClose, onCo
           <div className="bg-indigo-50/70 rounded-2xl p-4 border border-indigo-100 space-y-1.5">
             <div className="flex items-center justify-between text-xs text-slate-600">
               <span>
-                {tickets} × ${event.ticketPrice.toFixed(2)}
+                {tickets} × ₹{event.ticketPrice.toFixed(2)}
               </span>
               <span>Instant E-Ticket</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-slate-800">Total Payable</span>
-              <span className="text-2xl font-extrabold text-indigo-600">${total}</span>
+              <span className="text-2xl font-extrabold text-indigo-600">₹{total}</span>
             </div>
           </div>
 
@@ -202,7 +202,7 @@ export const BookModal: React.FC<BookModalProps> = ({ event, user, onClose, onCo
               className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 shadow-sm"
             >
               <Ticket className="w-4 h-4" />
-              {submitting ? 'Confirming...' : `Pay $${total} & Book`}
+              {submitting ? 'Confirming...' : `Pay ₹${total} & Book`}
             </button>
           </div>
         </form>
