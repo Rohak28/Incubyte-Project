@@ -58,7 +58,20 @@ On first startup with an empty database, the backend automatically seeds **6 upc
 | **Customer** | `alex@stagepass.com` | `User123!` |
 | **Admin** | `admin@stagepass.com` | `Admin123!` |
 
-### 3. Running Tests & Coverage
+### 3. Production Build (Single-Server Mode)
+You can build and run the entire full-stack app from the repository root (Express serves both `/api` and the compiled React SPA):
+```bash
+npm run install:all
+npm run build
+npm start
+```
+Open `http://localhost:5000` to view the live production app.
+
+### 4. One-Click Cloud Deployment
+- **Render**: Includes [render.yaml](./render.yaml) — connect your GitHub repository on Render and deploy as a single Web Service (`GET /api/health`).
+- **Docker**: Includes [Dockerfile](./Dockerfile) — `docker build -t stagepass . && docker run -p 5000:5000 stagepass`.
+
+### 5. Running Tests & Coverage
 ```bash
 cd backend
 npm test

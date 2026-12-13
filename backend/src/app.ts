@@ -1,5 +1,7 @@
 import cors from 'cors';
 import express, { Express } from 'express';
+import fs from 'fs';
+import path from 'path';
 import type { DatabaseSync } from 'node:sqlite';
 import { AuthController } from './controllers/auth.controller';
 import { BookingController } from './controllers/booking.controller';
@@ -43,6 +45,28 @@ export function createApp(db: DatabaseSync): Express {
   app.use('/api/auth', createAuthRouter(authController));
   app.use('/api/events', createEventRouter(eventController, bookingController));
   app.use('/api/bookings', createBookingRouter(bookingController));
+
+  // Serve built React SPA in production when frontend/dist exists
+  const candidateDistPaths = [
+    process.env.FRONTEND_DIST_PATH,
+    path.resolve(__dirname, '..', '..', 'frontend', 'dist'),
+    path.resolve(process.cwd(), 'frontend', 'dist'),
+    path.resolve(process.cwd(), '..', 'frontend', 'dist'),
+  ].filter((p): p is string => Boolean(p));
+
+  const frontendDist = candidateDistPaths.find((p) =>
+    fs.existsSync(path.join(p, 'index.html'))
+  );
+  if (frontendDist) {
+    app.use(express.static(frontendDist));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api')) {
+        next();
+        return;
+      }
+      res.sendFile(path.join(frontendDist, 'index.html'));
+    });
+  }
 
   app.use(errorHandler);
 
