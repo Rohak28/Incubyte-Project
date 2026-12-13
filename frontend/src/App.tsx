@@ -1,0 +1,475 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Calendar,
+  LogOut,
+  Plus,
+  Search,
+  Ticket,
+  RotateCcw,
+  SlidersHorizontal,
+} from 'lucide-react';
+import { api } from './api/client';
+import { AdminEventModal } from './components/AdminEventModal';
+import { AuthForm } from './components/AuthForm';
+import { BookModal } from './components/BookModal';
+import { EventCard } from './components/EventCard';
+import { MyBookings } from './components/MyBookings';
+import { BookingItem, EventFilters, EventItem, User } from './types';
+
+export function App() {
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem('token'));
+  const [user, setUser] = useState<User | null>(() => {
+    const raw = localStorage.getItem('user');
+    return raw ? (JSON.parse(raw) as User) : null;
+  });
+
+  const [activeTab, setActiveTab] = useState<'events' | 'bookings'>('events');
+  const [events, setEvents] = useState<EventItem[]>([]);
+  const [bookings, setBookings] = useState<BookingItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [banner, setBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(
+    null
+  );
+
+  const [filters, setFilters] = useState<EventFilters>({
+    name: '',
+    venue: '',
+    category: '',
+    minPrice: '',
+    maxPrice: '',
+    startDate: '',
+    endDate: '',
+  });
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+
+  const [bookingEvent, setBookingEvent] = useState<EventItem | null>(null);
+  const [editingEvent, setEditingEvent] = useState<EventItem | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+
+  const showNotice = (type: 'success' | 'error', text: string) => {
+    setBanner({ type, text });
+    setTimeout(() => setBanner(null), 4500);
+  };
+
+  const handleAuthSuccess = (newToken: string, newUser: User) => {
+    localStorage.setItem('token', newToken);
+    localStorage.setItem('user', JSON.stringify(newUser));
+    setToken(newToken);
+    setUser(newUser);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    setToken(null);
+    setUser(null);
+    setEvents([]);
+    setBookings([]);
+  };
+
+  const loadEvents = useCallback(
+    async (activeFilters?: EventFilters) => {
+      if (!token) return;
+      setLoading(true);
+      try {
+        const hasFilters =
+          activeFilters &&
+          Object.values(activeFilters).some((v) => v !== undefined && v !== '');
+        const res = hasFilters
+          ? await api.searchEvents(token, activeFilters)
+          : await api.getUpcomingEvents(token);
+        setEvents(res.events);
+      } catch (err) {
+        showNotice('error', err instanceof Error ? err.message : 'Failed to load events');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [token]
+  );
+
+  const loadBookings = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    try {
+      const res = await api.getMyBookings(token);
+      setBookings(res.bookings);
+    } catch (err) {
+      showNotice('error', err instanceof Error ? err.message : 'Failed to load bookings');
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (!token) return;
+    if (activeTab === 'events') {
+      loadEvents(filters);
+    } else {
+      loadBookings();
+    }
+  }, [token, activeTab]);
+
+  if (!token || !user) {
+    return <AuthForm onSuccess={handleAuthSuccess} />;
+  }
+
+  const isAdmin = user.role === 'admin';
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    loadEvents(filters);
+  };
+
+  const handleResetFilters = () => {
+    const empty: EventFilters = {
+      name: '',
+      venue: '',
+      category: '',
+      minPrice: '',
+      maxPrice: '',
+      startDate: '',
+      endDate: '',
+    };
+    setFilters(empty);
+    loadEvents(empty);
+  };
+
+  const handleBookConfirm = async (eventId: number, tickets: number) => {
+    await api.bookTickets(token, eventId, tickets);
+    showNotice('success', `Successfully booked ${tickets} ticket(s)!`);
+    await loadEvents(filters);
+  };
+
+  const handleCancelBooking = async (bookingId: number) => {
+    try {
+      await api.cancelBooking(token, bookingId);
+      showNotice('success', 'Booking cancelled and seats restored.');
+      await loadBookings();
+    } catch (err) {
+      showNotice('error', err instanceof Error ? err.message : 'Cancellation failed');
+    }
+  };
+
+  const handleSaveEvent = async (payload: {
+    eventCode: string;
+    name: string;
+    venue: string;
+    category: string;
+    dateTime: string;
+    ticketPrice: number;
+    seatsAvailable: number;
+  }) => {
+    if (editingEvent) {
+      await api.updateEvent(token, editingEvent.id, payload);
+      showNotice('success', 'Event updated successfully.');
+    } else {
+      await api.createEvent(token, payload);
+      showNotice('success', 'New event created successfully.');
+    }
+    await loadEvents(filters);
+  };
+
+  const handleDeleteEvent = async (event: EventItem) => {
+    if (!window.confirm(`Delete "${event.name}" (${event.eventCode})?`)) return;
+    try {
+      await api.deleteEvent(token, event.id);
+      showNotice('success', 'Event deleted.');
+      await loadEvents(filters);
+    } catch (err) {
+      showNotice('error', err instanceof Error ? err.message : 'Delete failed');
+    }
+  };
+
+  const handleAddSeats = async (event: EventItem) => {
+    const raw = window.prompt(`Add how many seats to "${event.name}"?`, '25');
+    if (!raw) return;
+    const seats = Number(raw);
+    if (!Number.isInteger(seats) || seats < 1) {
+      showNotice('error', 'Please enter a whole number of at least 1.');
+      return;
+    }
+    try {
+      await api.addSeats(token, event.id, seats);
+      showNotice('success', `Added ${seats} seats to ${event.name}.`);
+      await loadEvents(filters);
+    } catch (err) {
+      showNotice('error', err instanceof Error ? err.message : 'Failed to add seats');
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col">
+      {/* Top Navigation */}
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-6">
+            <div className="flex items-center gap-2 text-indigo-600 font-bold text-lg">
+              <Ticket className="w-6 h-6" />
+              <span>StagePass</span>
+            </div>
+
+            <nav className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setActiveTab('events')}
+                className={`px-3.5 py-2 rounded-lg text-sm font-medium transition ${
+                  activeTab === 'events'
+                    ? 'bg-indigo-50 text-indigo-700'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                Upcoming Events
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('bookings')}
+                className={`px-3.5 py-2 rounded-lg text-sm font-medium transition ${
+                  activeTab === 'bookings'
+                    ? 'bg-indigo-50 text-indigo-700'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                My Bookings
+              </button>
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="hidden sm:flex items-center gap-2 text-sm">
+              <span className="font-medium text-slate-800">{user.name}</span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-xs font-semibold uppercase ${
+                  isAdmin
+                    ? 'bg-violet-100 text-violet-700'
+                    : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                {user.role}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-red-600 hover:bg-red-50 transition"
+            >
+              <LogOut className="w-4 h-4" />
+              <span className="hidden sm:inline">Sign Out</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1">
+        {banner && (
+          <div
+            className={`mb-6 rounded-xl px-4 py-3 text-sm font-medium border ${
+              banner.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-red-50 border-red-200 text-red-800'
+            }`}
+          >
+            {banner.text}
+          </div>
+        )}
+
+        {activeTab === 'events' ? (
+          <div className="space-y-6">
+            {/* Page Heading + Admin Create Button */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h1 className="text-2xl font-bold text-slate-900">Upcoming Events</h1>
+                <p className="text-sm text-slate-500">
+                  Browse live concerts, conferences, sports, and theatre shows.
+                </p>
+              </div>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition self-start sm:self-auto"
+                >
+                  <Plus className="w-4 h-4" />
+                  Create Event
+                </button>
+              )}
+            </div>
+
+            {/* Search & Filter Panel */}
+            <form
+              onSubmit={handleSearchSubmit}
+              className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-4"
+            >
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                  <input
+                    type="text"
+                    placeholder="Search event name..."
+                    value={filters.name || ''}
+                    onChange={(e) => setFilters({ ...filters, name: e.target.value })}
+                    className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  />
+                </div>
+
+                <input
+                  type="text"
+                  placeholder="Venue..."
+                  value={filters.venue || ''}
+                  onChange={(e) => setFilters({ ...filters, venue: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                />
+
+                <select
+                  value={filters.category || ''}
+                  onChange={(e) => setFilters({ ...filters, category: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                >
+                  <option value="">All Categories</option>
+                  <option value="concert">Concert</option>
+                  <option value="conference">Conference</option>
+                  <option value="sports">Sports</option>
+                  <option value="theatre">Theatre</option>
+                </select>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="submit"
+                    className="flex-1 py-2 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition"
+                  >
+                    Search
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedFilters((v) => !v)}
+                    className="p-2 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50"
+                    title="Price & Date Filters"
+                  >
+                    <SlidersHorizontal className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="p-2 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50"
+                    title="Reset Filters"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {showAdvancedFilters && (
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-3 border-t border-slate-100">
+                  <div>
+                    <label className="block text-xs text-slate-500 mb-1">Min Price ($)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={filters.minPrice || ''}
+                      onChange={(e) => setFilters({ ...filters, minPrice: e.target.value })}
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-500 mb-1">Max Price ($)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={filters.maxPrice || ''}
+                      onChange={(e) => setFilters({ ...filters, maxPrice: e.target.value })}
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-500 mb-1">From Date</label>
+                    <input
+                      type="date"
+                      value={filters.startDate || ''}
+                      onChange={(e) => setFilters({ ...filters, startDate: e.target.value })}
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-500 mb-1">To Date</label>
+                    <input
+                      type="date"
+                      value={filters.endDate || ''}
+                      onChange={(e) => setFilters({ ...filters, endDate: e.target.value })}
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm"
+                    />
+                  </div>
+                </div>
+              )}
+            </form>
+
+            {/* Events Grid */}
+            {loading ? (
+              <div className="text-center py-12 text-slate-500 text-sm">
+                Loading events...
+              </div>
+            ) : events.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
+                <Calendar className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                <h3 className="text-lg font-semibold text-slate-900">No events found</h3>
+                <p className="text-sm text-slate-500 mt-1">
+                  Try adjusting your search filters or check back soon.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {events.map((evt) => (
+                  <EventCard
+                    key={evt.id}
+                    event={evt}
+                    isAdmin={isAdmin}
+                    onBook={setBookingEvent}
+                    onEdit={setEditingEvent}
+                    onDelete={handleDeleteEvent}
+                    onAddSeats={handleAddSeats}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-6">
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900">My Bookings</h1>
+              <p className="text-sm text-slate-500">
+                View your confirmed reservations and cancel upcoming tickets.
+              </p>
+            </div>
+            {loading ? (
+              <div className="text-center py-12 text-slate-500 text-sm">
+                Loading bookings...
+              </div>
+            ) : (
+              <MyBookings bookings={bookings} onCancel={handleCancelBooking} />
+            )}
+          </div>
+        )}
+      </main>
+
+      {bookingEvent && (
+        <BookModal
+          event={bookingEvent}
+          onClose={() => setBookingEvent(null)}
+          onConfirm={handleBookConfirm}
+        />
+      )}
+
+      {(showCreateModal || editingEvent) && (
+        <AdminEventModal
+          initialEvent={editingEvent}
+          onClose={() => {
+            setShowCreateModal(false);
+            setEditingEvent(null);
+          }}
+          onSave={handleSaveEvent}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;
