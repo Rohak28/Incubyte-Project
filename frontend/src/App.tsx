@@ -41,6 +41,7 @@ export function App() {
     endDate: '',
   });
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [timelineFilter, setTimelineFilter] = useState<'upcoming' | 'all' | 'completed'>('upcoming');
 
   const [bookingEvent, setBookingEvent] = useState<EventItem | null>(null);
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null);
@@ -68,16 +69,26 @@ export function App() {
   };
 
   const loadEvents = useCallback(
-    async (activeFilters?: EventFilters) => {
+    async (activeFilters?: EventFilters, timeline: 'upcoming' | 'all' | 'completed' = timelineFilter) => {
       if (!token) return;
       setLoading(true);
       try {
-        const hasFilters =
-          activeFilters &&
-          Object.values(activeFilters).some((v) => v !== undefined && v !== '');
-        const res = hasFilters
-          ? await api.searchEvents(token, activeFilters)
-          : await api.getUpcomingEvents(token);
+        const effectiveFilters: EventFilters = { ...(activeFilters || {}) };
+        if (timeline === 'completed') {
+          effectiveFilters.endDate = new Date().toISOString();
+        } else if (timeline === 'upcoming') {
+          const hasExplicitFilter = Object.values(effectiveFilters).some(
+            (v) => v !== undefined && v !== ''
+          );
+          if (!hasExplicitFilter) {
+            const res = await api.getUpcomingEvents(token);
+            setEvents(res.events);
+            return;
+          }
+          effectiveFilters.startDate = effectiveFilters.startDate || new Date().toISOString();
+        }
+
+        const res = await api.searchEvents(token, effectiveFilters);
         setEvents(res.events);
       } catch (err) {
         showNotice('error', err instanceof Error ? err.message : 'Failed to load events');
@@ -85,7 +96,7 @@ export function App() {
         setLoading(false);
       }
     },
-    [token]
+    [token, timelineFilter]
   );
 
   const loadBookings = useCallback(async () => {
@@ -132,7 +143,8 @@ export function App() {
       endDate: '',
     };
     setFilters(empty);
-    loadEvents(empty);
+    setTimelineFilter('upcoming');
+    loadEvents(empty, 'upcoming');
   };
 
   const handleBookConfirm = async (eventId: number, tickets: number) => {
@@ -322,35 +334,63 @@ export function App() {
               </div>
             </div>
 
-            {/* Category Quick Pills */}
-            <div className="flex flex-wrap items-center gap-2">
-              {[
-                { label: 'All Events', value: '' },
-                { label: 'Concerts', value: 'concert' },
-                { label: 'Conferences', value: 'conference' },
-                { label: 'Sports', value: 'sports' },
-                { label: 'Theatre', value: 'theatre' },
-              ].map((cat) => {
-                const active = (filters.category || '') === cat.value;
-                return (
+            {/* Category & Timeline Quick Pills */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {[
+                  { label: 'All Categories', value: '' },
+                  { label: 'Concerts', value: 'concert' },
+                  { label: 'Conferences', value: 'conference' },
+                  { label: 'Sports', value: 'sports' },
+                  { label: 'Theatre', value: 'theatre' },
+                ].map((cat) => {
+                  const active = (filters.category || '') === cat.value;
+                  return (
+                    <button
+                      key={cat.label}
+                      type="button"
+                      onClick={() => {
+                        const next = { ...filters, category: cat.value };
+                        setFilters(next);
+                        loadEvents(next, timelineFilter);
+                      }}
+                      className={`px-4 py-1.5 rounded-full text-sm font-medium transition ${
+                        active
+                          ? 'bg-indigo-600 text-white shadow-sm'
+                          : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="inline-flex rounded-xl bg-white border border-slate-200 p-1 self-start sm:self-auto">
+                {(
+                  [
+                    { label: 'Upcoming & Live', value: 'upcoming' },
+                    { label: 'Completed', value: 'completed' },
+                    { label: 'All Events', value: 'all' },
+                  ] as const
+                ).map((item) => (
                   <button
-                    key={cat.label}
+                    key={item.value}
                     type="button"
                     onClick={() => {
-                      const next = { ...filters, category: cat.value };
-                      setFilters(next);
-                      loadEvents(next);
+                      setTimelineFilter(item.value);
+                      loadEvents(filters, item.value);
                     }}
-                    className={`px-4 py-1.5 rounded-full text-sm font-medium transition ${
-                      active
-                        ? 'bg-indigo-600 text-white shadow-sm'
-                        : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                      timelineFilter === item.value
+                        ? 'bg-slate-900 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    {cat.label}
+                    {item.label}
                   </button>
-                );
-              })}
+                ))}
+              </div>
             </div>
 
             {/* Search & Filter Panel */}

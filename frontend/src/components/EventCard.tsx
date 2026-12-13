@@ -27,9 +27,12 @@ export const EventCard: React.FC<EventCardProps> = ({
   onDelete,
   onAddSeats,
 }) => {
-  const isPast = new Date(event.dateTime).getTime() <= Date.now();
+  const eventTime = new Date(event.dateTime).getTime();
+  const now = Date.now();
+  const isPast = eventTime <= now;
+  const isToday = !isPast && eventTime - now <= 24 * 60 * 60 * 1000;
   const isSoldOut = event.seatsAvailable <= 0;
-  const isLowSeats = !isSoldOut && event.seatsAvailable <= 50;
+  const isLowSeats = !isPast && !isSoldOut && event.seatsAvailable <= 20;
   const cannotBook = isPast || isSoldOut;
 
   const formattedDate = new Date(event.dateTime).toLocaleString(undefined, {
@@ -67,15 +70,24 @@ export const EventCard: React.FC<EventCardProps> = ({
           </div>
 
           {/* Bottom Price & Status */}
-          <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between">
+          <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2">
             <span className="inline-flex items-baseline gap-1 px-3 py-1 rounded-lg bg-white/95 backdrop-blur-sm text-slate-900 font-bold text-base shadow">
               ${event.ticketPrice.toFixed(2)}
               <span className="text-[11px] font-normal text-slate-500">/ ticket</span>
             </span>
 
-            {isSoldOut ? (
+            {isPast ? (
+              <span className="px-2.5 py-1 rounded-md bg-slate-800/90 text-slate-100 text-xs font-bold uppercase tracking-wide shadow border border-white/15">
+                Completed
+              </span>
+            ) : isSoldOut ? (
               <span className="px-2.5 py-1 rounded-md bg-red-600 text-white text-xs font-bold uppercase tracking-wide shadow">
                 Sold Out
+              </span>
+            ) : isToday ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-rose-600 text-white text-xs font-bold shadow">
+                <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                Live Today
               </span>
             ) : isLowSeats ? (
               <span className="px-2.5 py-1 rounded-md bg-amber-500 text-slate-950 text-xs font-bold shadow">
