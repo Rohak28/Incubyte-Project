@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+
+# Environment & secrets
+.env
+.env.local
+
+# SQLite databases
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+data/
+
+# Coverage & logs
+coverage/
+*.log
+
+# OS & editor
+.DS_Store
+Thumbs.db
+
+# Assessment prompt PDF
+*.pdf
