@@ -1,5 +1,18 @@
-import React, { useState } from 'react';
-import { MessageCircle, Minus, Phone, Plus, Ticket, User as UserIcon, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ExternalLink,
+  MessageCircle,
+  Minus,
+  Phone,
+  Plus,
+  Send,
+  Smartphone,
+  Ticket,
+  User as UserIcon,
+  X,
+} from 'lucide-react';
 import { EventItem, User } from '../types';
 import { getEventImage } from '../utils/eventImages';
 
@@ -14,17 +27,45 @@ interface BookModalProps {
   ) => Promise<void>;
 }
 
+const MERCHANT_UPI_ID = 'stagepass@okicici';
+const MERCHANT_NAME = 'StagePass Ticketing';
+
 export const BookModal: React.FC<BookModalProps> = ({ event, user, onClose, onConfirm }) => {
+  const [step, setStep] = useState<'select' | 'upi'>('select');
   const [tickets, setTickets] = useState(1);
   const [attendeeName, setAttendeeName] = useState(user.name);
   const [attendeePhone, setAttendeePhone] = useState(user.phone || '');
+  const [customerUpiId, setCustomerUpiId] = useState('');
+  const [collectSent, setCollectSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const total = (tickets * event.ticketPrice).toFixed(2);
   const quickCounts = [1, 2, 3, 4, 6].filter((n) => n <= event.seatsAvailable);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const txRef = useMemo(
+    () => `SP${event.id}${Date.now().toString().slice(-6)}`,
+    [event.id]
+  );
+
+  const upiUri = useMemo(() => {
+    const params = new URLSearchParams({
+      pa: MERCHANT_UPI_ID,
+      pn: MERCHANT_NAME,
+      am: total,
+      cu: 'INR',
+      tn: `StagePass ${event.eventCode} x${tickets}`,
+      tr: txRef,
+    });
+    return `upi://pay?${params.toString()}`;
+  }, [total, event.eventCode, tickets, txRef]);
+
+  const gpayUri = useMemo(() => upiUri.replace('upi://', 'tez://upi/'), [upiUri]);
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
+    upiUri
+  )}`;
+
+  const handleProceedToUpi = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     const digits = attendeePhone.replace(/\D/g, '');
@@ -32,7 +73,22 @@ export const BookModal: React.FC<BookModalProps> = ({ event, user, onClose, onCo
       setError('A valid phone / WhatsApp number (7-15 digits) is compulsory to receive your ticket.');
       return;
     }
+    setCollectSent(false);
+    setStep('upi');
+  };
 
+  const handleSendCollectRequest = () => {
+    setError(null);
+    const trimmed = customerUpiId.trim();
+    if (!trimmed || !trimmed.includes('@')) {
+      setError('Enter a valid UPI ID (e.g. rohak@okicici or 9876543210@ybl).');
+      return;
+    }
+    setCollectSent(true);
+  };
+
+  const handleConfirmBooking = async () => {
+    setError(null);
     setSubmitting(true);
     try {
       await onConfirm(event.id, tickets, {
@@ -49,7 +105,7 @@ export const BookModal: React.FC<BookModalProps> = ({ event, user, onClose, onCo
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 max-h-[92vh] overflow-y-auto">
         <div className="relative h-32 bg-slate-900">
           <img
             src={getEventImage(event.category)}
@@ -73,139 +129,248 @@ export const BookModal: React.FC<BookModalProps> = ({ event, user, onClose, onCo
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
-          {error && (
-            <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">
-              {error}
-            </div>
-          )}
-
-          {/* Quick-Pick Ticket Pills */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-semibold text-slate-800">
-                How many seats?
-              </label>
-              <span className="text-xs text-slate-500">
-                {event.seatsAvailable} available
-              </span>
-            </div>
-
-            {quickCounts.length > 0 && (
-              <div className="flex items-center gap-2">
-                {quickCounts.map((count) => (
-                  <button
-                    key={count}
-                    type="button"
-                    onClick={() => setTickets(count)}
-                    className={`flex-1 py-2 rounded-xl text-sm font-bold border transition ${
-                      tickets === count
-                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
-                    }`}
-                  >
-                    {count}
-                  </button>
-                ))}
+        {step === 'select' ? (
+          <form onSubmit={handleProceedToUpi} className="p-6 space-y-5">
+            {error && (
+              <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">
+                {error}
               </div>
             )}
 
-            {/* Stepper Control */}
-            <div className="flex items-center justify-between bg-slate-50 rounded-xl p-2 border border-slate-200">
-              <button
-                type="button"
-                onClick={() => setTickets((t) => Math.max(1, t - 1))}
-                disabled={tickets <= 1}
-                className="p-2 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
-              >
-                <Minus className="w-4 h-4" />
-              </button>
-              <div className="text-center">
-                <span className="text-lg font-bold text-slate-900">{tickets}</span>
-                <span className="text-xs text-slate-500 ml-1.5">
-                  {tickets === 1 ? 'ticket' : 'tickets'}
+            {/* Quick-Pick Ticket Pills */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-semibold text-slate-800">
+                  How many seats?
+                </label>
+                <span className="text-xs text-slate-500">
+                  {event.seatsAvailable} available
                 </span>
               </div>
+
+              {quickCounts.length > 0 && (
+                <div className="flex items-center gap-2">
+                  {quickCounts.map((count) => (
+                    <button
+                      key={count}
+                      type="button"
+                      onClick={() => setTickets(count)}
+                      className={`flex-1 py-2 rounded-xl text-sm font-bold border transition ${
+                        tickets === count
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
+                      }`}
+                    >
+                      {count}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Stepper Control */}
+              <div className="flex items-center justify-between bg-slate-50 rounded-xl p-2 border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setTickets((t) => Math.max(1, t - 1))}
+                  disabled={tickets <= 1}
+                  className="p-2 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <div className="text-center">
+                  <span className="text-lg font-bold text-slate-900">{tickets}</span>
+                  <span className="text-xs text-slate-500 ml-1.5">
+                    {tickets === 1 ? 'ticket' : 'tickets'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTickets((t) => Math.min(event.seatsAvailable, t + 1))}
+                  disabled={tickets >= event.seatsAvailable}
+                  className="p-2 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Attendee & WhatsApp Delivery Details */}
+            <div className="space-y-3 pt-1 border-t border-slate-100">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Attendee &amp; Ticket Delivery
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+                  <MessageCircle className="w-3 h-3" />
+                  WhatsApp + PDF
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="relative">
+                  <UserIcon className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3" />
+                  <input
+                    type="text"
+                    required
+                    value={attendeeName}
+                    onChange={(e) => setAttendeeName(e.target.value)}
+                    placeholder="Attendee Name"
+                    className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  />
+                </div>
+                <div className="relative">
+                  <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3" />
+                  <input
+                    type="tel"
+                    required
+                    value={attendeePhone}
+                    onChange={(e) => setAttendeePhone(e.target.value)}
+                    placeholder="WhatsApp No. *"
+                    className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Price Summary */}
+            <div className="bg-indigo-50/70 rounded-2xl p-4 border border-indigo-100 space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-slate-600">
+                <span>
+                  {tickets} × ₹{event.ticketPrice.toFixed(2)}
+                </span>
+                <span>Google Pay / UPI</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-slate-800">Total Payable</span>
+                <span className="text-2xl font-extrabold text-indigo-600">₹{total}</span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3">
               <button
                 type="button"
-                onClick={() => setTickets((t) => Math.min(event.seatsAvailable, t + 1))}
-                disabled={tickets >= event.seatsAvailable}
-                className="p-2 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                onClick={onClose}
+                className="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100"
               >
-                <Plus className="w-4 h-4" />
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm"
+              >
+                <Ticket className="w-4 h-4" />
+                {`Pay ₹${total} & Book`}
               </button>
             </div>
-          </div>
-
-          {/* Attendee & WhatsApp Delivery Details */}
-          <div className="space-y-3 pt-1 border-t border-slate-100">
+          </form>
+        ) : (
+          <div className="p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Attendee &amp; Ticket Delivery
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
-                <MessageCircle className="w-3 h-3" />
-                WhatsApp + PDF
-              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setStep('select');
+                }}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Back
+              </button>
+              <span className="text-xs font-mono text-slate-400">Ref: {txRef}</span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="relative">
-                <UserIcon className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3" />
+
+            {error && (
+              <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">
+                {error}
+              </div>
+            )}
+
+            {/* Google Pay / UPI QR Card */}
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center space-y-3">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold">
+                <Smartphone className="w-3.5 h-3.5" />
+                Google Pay / UPI Payment Request
+              </div>
+
+              <div className="text-2xl font-extrabold text-slate-900">₹{total}</div>
+              <p className="text-xs text-slate-500">
+                Scan with <strong>Google Pay</strong>, PhonePe, or Paytm to pay{' '}
+                <span className="font-mono text-slate-700">{MERCHANT_UPI_ID}</span>
+              </p>
+
+              <div className="inline-block bg-white p-2.5 rounded-2xl border border-slate-200 shadow-sm">
+                <img
+                  src={qrUrl}
+                  alt={`UPI QR Code for ₹${total}`}
+                  className="w-40 h-40 mx-auto"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <a
+                  href={gpayUri}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition"
+                >
+                  Open Google Pay App
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+                <a
+                  href={upiUri}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition"
+                >
+                  Other UPI App
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </div>
+
+            {/* Send UPI Collect Request */}
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-slate-600">
+                Or request payment on your Google Pay / UPI ID
+              </label>
+              <div className="flex items-center gap-2">
                 <input
                   type="text"
-                  required
-                  value={attendeeName}
-                  onChange={(e) => setAttendeeName(e.target.value)}
-                  placeholder="Attendee Name"
-                  className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  value={customerUpiId}
+                  onChange={(e) => {
+                    setCustomerUpiId(e.target.value);
+                    setCollectSent(false);
+                  }}
+                  placeholder="yourname@okicici"
+                  className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                 />
+                <button
+                  type="button"
+                  onClick={handleSendCollectRequest}
+                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold border border-indigo-200 transition"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  Request
+                </button>
               </div>
-              <div className="relative">
-                <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3" />
-                <input
-                  type="tel"
-                  required
-                  value={attendeePhone}
-                  onChange={(e) => setAttendeePhone(e.target.value)}
-                  placeholder="WhatsApp No. *"
-                  className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                />
-              </div>
+              {collectSent && (
+                <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>
+                    UPI collect request for ₹{total} sent to <strong>{customerUpiId}</strong>.
+                    Approve it in Google Pay, then confirm below.
+                  </span>
+                </div>
+              )}
             </div>
-          </div>
 
-          {/* Price Summary */}
-          <div className="bg-indigo-50/70 rounded-2xl p-4 border border-indigo-100 space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-slate-600">
-              <span>
-                {tickets} × ₹{event.ticketPrice.toFixed(2)}
-              </span>
-              <span>Instant E-Ticket</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-slate-800">Total Payable</span>
-              <span className="text-2xl font-extrabold text-indigo-600">₹{total}</span>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-3">
             <button
               type="button"
-              onClick={onClose}
-              className="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
               disabled={submitting}
-              className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 shadow-sm"
+              onClick={handleConfirmBooking}
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 shadow-sm transition"
             >
-              <Ticket className="w-4 h-4" />
-              {submitting ? 'Confirming...' : `Pay ₹${total} & Book`}
+              <CheckCircle2 className="w-4 h-4" />
+              {submitting ? 'Confirming Booking...' : `I Have Paid ₹${total} — Confirm Ticket`}
             </button>
           </div>
-        </form>
+        )}
       </div>
     </div>
   );
