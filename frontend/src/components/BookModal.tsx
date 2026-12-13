@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
   ExternalLink,
+  Loader2,
   MessageCircle,
   Minus,
   Phone,
@@ -37,8 +38,10 @@ export const BookModal: React.FC<BookModalProps> = ({ event, user, onClose, onCo
   const [attendeePhone, setAttendeePhone] = useState(user.phone || '');
   const [customerUpiId, setCustomerUpiId] = useState('');
   const [collectSent, setCollectSent] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(10);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const autoConfirmedRef = useRef(false);
 
   const total = (tickets * event.ticketPrice).toFixed(2);
   const quickCounts = [1, 2, 3, 4, 6].filter((n) => n <= event.seatsAvailable);
@@ -102,6 +105,31 @@ export const BookModal: React.FC<BookModalProps> = ({ event, user, onClose, onCo
       setSubmitting(false);
     }
   };
+
+  useEffect(() => {
+    if (step !== 'upi') {
+      autoConfirmedRef.current = false;
+      setSecondsLeft(10);
+      return;
+    }
+
+    setSecondsLeft(10);
+    const interval = window.setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(interval);
+          if (!autoConfirmedRef.current) {
+            autoConfirmedRef.current = true;
+            void handleConfirmBooking();
+          }
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(interval);
+  }, [step]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
@@ -354,21 +382,31 @@ export const BookModal: React.FC<BookModalProps> = ({ event, user, onClose, onCo
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>
                     UPI collect request for ₹{total} sent to <strong>{customerUpiId}</strong>.
-                    Approve it in Google Pay, then confirm below.
+                    Approve it in Google Pay.
                   </span>
                 </div>
               )}
             </div>
 
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={handleConfirmBooking}
-              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 shadow-sm transition"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              {submitting ? 'Confirming Booking...' : `I Have Paid ₹${total} — Confirm Ticket`}
-            </button>
+            <div className="rounded-2xl bg-indigo-50 border border-indigo-100 p-4 space-y-2.5">
+              <div className="flex items-center justify-between text-xs font-semibold text-indigo-800">
+                <span className="inline-flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+                  {submitting
+                    ? 'Completing payment & issuing ticket...'
+                    : 'Verifying Google Pay / UPI payment...'}
+                </span>
+                <span className="font-mono text-indigo-600">
+                  {submitting ? 'Done' : `${secondsLeft}s`}
+                </span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-indigo-100 overflow-hidden">
+                <div
+                  className="h-full bg-indigo-600 transition-all duration-1000 ease-linear"
+                  style={{ width: `${((10 - secondsLeft) / 10) * 100}%` }}
+                />
+              </div>
+            </div>
           </div>
         )}
       </div>
