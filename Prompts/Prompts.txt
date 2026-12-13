@@ -1,0 +1,56 @@
+Prompts:- 
+
+
+Think Carefully of the Problem Statement I just realized that we are missing many things in the Website Like
+We did not took the Users Details 
+We did not give them a ticket PDF which they will show at the Venue 
+We did not told that Who are the Artist Performing or Details About the Event or the Match is between this Country and all like this Kind of stuff 
+Phone No. should be Compulsory because i.e. the thing where we will be sending the Tickets on their Whatsapp no. or So or Give them Download PDF Option or Some Notification about any upcoming Event 
+
+We should also consider asking their Interest and other sort of things we should understand the Customer
+
+I have updated the StagePass Event Ticket Booking platform across the database, backend API, and frontend UI to address all of the missing customer, event, and ticketing features:
+
+1. Compulsory Phone / WhatsApp Number, Customer Details & Interests
+
+  
+Database & Migration (database.ts): Added phone, city, interests, whatsapp_opt_in, and notify_upcoming to users (with automatic ALTER TABLE migration for existing SQLite databases), and attendee_name + attendee_phone to bookings.
+
+  
+Registration & Validation (auth.controller.ts, AuthForm.tsx): Made Phone / WhatsApp Number compulsory (7–15 digits validated on both frontend and backend), and added City, multi-select Event Interests (interests.ts), Send tickets on WhatsApp, and Notify me about upcoming events.
+
+  
+Profile Management & Notifications (auth.routes.ts, ProfileModal.tsx, App.tsx): Added GET /api/auth/me and PUT /api/auth/profile so users can update their WhatsApp number, interests, and notification preferences anytime, plus a header Upcoming Alerts bell and a "Picked for your interests" banner.
+
+  
+2. Performing Artists, Match Teams & Full Event Details
+
+  
+Schema & Seed Data (event.repository.ts, seed.ts): Added performers (artists, match teams/countries, speakers, cast) and description to events, enriched all curated events (e.g., India vs Australia • International ODI Clash, Carlos Alcaraz (ESP) vs Jannik Sinner (ITA), Arijit Sen & The Midnight Echoes), and updated search so searching by artist or team name finds matching events.
+
+  
+Event UI & Admin Form (EventCard.tsx, EventDetailsModal.tsx, AdminEventModal.tsx): Event cards now display the performing artists / match teams and description preview, with a Details modal for full event info, and admins can set/edit these fields when creating or updating events.
+
+  
+3. Venue-Ready Ticket PDF Download & WhatsApp Sharing
+
+  
+Booking Attendee Capture (BookModal.tsx, booking.service.ts): Pre-fills and validates the attendee's name and compulsory WhatsApp number during checkout, and opens the E-Ticket immediately after booking.
+
+  
+PDF Ticket & QR Code (ticketPdf.ts, ETicketModal.tsx): Generates a downloadable venue entry PDF (StagePass-Ticket-SP-XXXXX.pdf) with jspdf and a scannable qrcode containing booking reference, event & performer details, venue, date/time, seats, and ticket holder name/phone, alongside a Send on WhatsApp button (wa.me).
+
+  
+Verification
+
+  
+Backend tests (cd backend; npm test): 3 test files, 24 tests passed (auth.test.ts, events.test.ts, bookings.test.ts).
+
+  
+Backend build (cd backend; npm run build): TypeScript compiled with 0 errors.
+
+  
+Frontend build (cd frontend; npm run build): tsc -b && vite build succeeded with 0 errors.
+
+
+  
