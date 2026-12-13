@@ -50,16 +50,21 @@ npm run dev
 ```
 The React app starts at `http://localhost:5173` and proxies `/api` requests to `http://localhost:5000`.
 
-### 3. Running Tests
+### Quick Demo Credentials (Auto-Seeded)
+On first startup with an empty database, the backend automatically seeds **6 upcoming events** (including a sold-out event) and **2 demo accounts** (also available via one-click buttons on the Sign In page):
+
+| Role | Email | Password |
+| :--- | :--- | :--- |
+| **Customer** | `alex@stagepass.com` | `User123!` |
+| **Admin** | `admin@stagepass.com` | `Admin123!` |
+
+### 3. Running Tests & Coverage
 ```bash
 cd backend
 npm test
-```
-To run with coverage report:
-```bash
-cd backend
 npm run test:coverage
 ```
+See [TEST_REPORT.md](./TEST_REPORT.md) for the full Vitest + v8 coverage report (**21/21 passing**, **96.05% function coverage**).
 
 ---
 

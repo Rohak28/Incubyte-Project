@@ -172,6 +172,60 @@ export const AuthForm: React.FC<AuthFormProps> = ({ onSuccess }) => {
                 : 'Create Account'}
             </button>
           </form>
+
+          {mode === 'login' && (
+            <div className="mt-6 pt-5 border-t border-slate-100">
+              <p className="text-xs font-medium text-slate-500 text-center mb-3">
+                Quick Demo Access
+              </p>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={async () => {
+                    setError(null);
+                    setLoading(true);
+                    try {
+                      const res = await api.login({
+                        email: 'alex@stagepass.com',
+                        password: 'User123!',
+                      });
+                      onSuccess(res.token, res.user);
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : 'Demo login failed');
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}
+                  className="py-2 px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition"
+                >
+                  Demo Customer
+                </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={async () => {
+                    setError(null);
+                    setLoading(true);
+                    try {
+                      const res = await api.login({
+                        email: 'admin@stagepass.com',
+                        password: 'Admin123!',
+                      });
+                      onSuccess(res.token, res.user);
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : 'Demo login failed');
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}
+                  className="py-2 px-3 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-xs font-semibold text-indigo-700 transition"
+                >
+                  Demo Admin
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
