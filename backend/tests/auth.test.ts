@@ -22,6 +22,9 @@ describe('Auth API (/api/auth)', () => {
         name: 'Alice Johnson',
         email: 'alice@example.com',
         password: 'Password123!',
+        phone: '+1 555 010 1234',
+        city: 'Austin',
+        interests: ['concert', 'sports'],
       });
 
       expect(res.status).toBe(201);
@@ -30,6 +33,11 @@ describe('Auth API (/api/auth)', () => {
         name: 'Alice Johnson',
         email: 'alice@example.com',
         role: 'user',
+        phone: '+1 555 010 1234',
+        city: 'Austin',
+        interests: ['concert', 'sports'],
+        whatsappOptIn: true,
+        notifyUpcoming: true,
       });
       expect(res.body.user.passwordHash).toBeUndefined();
       expect(res.body.user.password).toBeUndefined();
@@ -42,6 +50,7 @@ describe('Auth API (/api/auth)', () => {
         name: 'Admin User',
         email: 'admin@example.com',
         password: 'AdminPassword123!',
+        phone: '+1 555 010 9999',
         role: 'admin',
       });
 
@@ -56,12 +65,14 @@ describe('Auth API (/api/auth)', () => {
         name: 'Alice',
         email: 'alice@example.com',
         password: 'Password123!',
+        phone: '+1 555 010 1111',
       });
 
       const res = await request(app).post('/api/auth/register').send({
         name: 'Alice Two',
         email: 'alice@example.com',
         password: 'Password123!',
+        phone: '+1 555 010 2222',
       });
 
       expect(res.status).toBe(409);
@@ -80,6 +91,56 @@ describe('Auth API (/api/auth)', () => {
       expect(res.status).toBe(400);
       expect(res.body.error).toBeDefined();
     });
+    it('rejects registration when phone number is missing or invalid with 400', async () => {
+      const app = createApp(dbHandle.db);
+
+      const res = await request(app).post('/api/auth/register').send({
+        name: 'No Phone User',
+        email: 'nophone@example.com',
+        password: 'Password123!',
+        phone: '123',
+      });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(/phone/i);
+    });
+  });
+
+  describe('GET /api/auth/me & PUT /api/auth/profile', () => {
+    it('fetches and updates customer phone, city, interests, and notification preferences', async () => {
+      const app = createApp(dbHandle.db);
+
+      const reg = await request(app).post('/api/auth/register').send({
+        name: 'Priya Sharma',
+        email: 'priya@example.com',
+        password: 'Password123!',
+        phone: '+91 98765 43210',
+      });
+      const token = reg.body.token;
+
+      const meRes = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${token}`);
+      expect(meRes.status).toBe(200);
+      expect(meRes.body.user.phone).toBe('+91 98765 43210');
+
+      const updateRes = await request(app)
+        .put('/api/auth/profile')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          city: 'Mumbai',
+          interests: ['concert', 'comedy'],
+          whatsappOptIn: true,
+          notifyUpcoming: false,
+        });
+      expect(updateRes.status).toBe(200);
+      expect(updateRes.body.user).toMatchObject({
+        city: 'Mumbai',
+        interests: ['concert', 'comedy'],
+        whatsappOptIn: true,
+        notifyUpcoming: false,
+      });
+    });
   });
 
   describe('POST /api/auth/login', () => {
@@ -90,6 +151,7 @@ describe('Auth API (/api/auth)', () => {
         name: 'Bob Smith',
         email: 'bob@example.com',
         password: 'SecretPassword123!',
+        phone: '+1 555 010 3333',
       });
 
       const res = await request(app).post('/api/auth/login').send({
@@ -113,6 +175,7 @@ describe('Auth API (/api/auth)', () => {
         name: 'Bob Smith',
         email: 'bob@example.com',
         password: 'SecretPassword123!',
+        phone: '+1 555 010 4444',
       });
 
       const res = await request(app).post('/api/auth/login').send({

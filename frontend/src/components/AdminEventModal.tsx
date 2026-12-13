@@ -13,6 +13,8 @@ interface AdminEventModalProps {
     dateTime: string;
     ticketPrice: number;
     seatsAvailable: number;
+    performers?: string;
+    description?: string;
   }) => Promise<void>;
 }
 
@@ -42,6 +44,8 @@ export const AdminEventModal: React.FC<AdminEventModalProps> = ({
   const [seatsAvailable, setSeatsAvailable] = useState(
     initialEvent ? String(initialEvent.seatsAvailable) : '100'
   );
+  const [performers, setPerformers] = useState(initialEvent?.performers || '');
+  const [description, setDescription] = useState(initialEvent?.description || '');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -58,6 +62,8 @@ export const AdminEventModal: React.FC<AdminEventModalProps> = ({
         dateTime: new Date(dateTime).toISOString(),
         ticketPrice: Number(ticketPrice),
         seatsAvailable: Number(seatsAvailable),
+        performers: performers.trim(),
+        description: description.trim(),
       });
       onClose();
     } catch (err) {
@@ -193,6 +199,32 @@ export const AdminEventModal: React.FC<AdminEventModalProps> = ({
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Performing Artists / Match Teams / Speakers
+            </label>
+            <input
+              type="text"
+              value={performers}
+              onChange={(e) => setPerformers(e.target.value)}
+              placeholder="e.g., India vs Australia • ODI Clash, or Coldplay & Guests"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Event Details &amp; Highlights
+            </label>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Share lineup details, gate opening times, match format, or highlights..."
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+            />
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-2">

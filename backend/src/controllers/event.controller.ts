@@ -13,6 +13,8 @@ const createEventSchema = z.object({
   }),
   ticketPrice: z.number().nonnegative('Ticket price cannot be negative'),
   seatsAvailable: z.number().int().nonnegative('Seats available must be a non-negative integer'),
+  performers: z.string().trim().max(300).optional(),
+  description: z.string().trim().max(2000).optional(),
 });
 
 const updateEventSchema = createEventSchema.partial();

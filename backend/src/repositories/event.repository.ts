@@ -10,6 +10,8 @@ interface EventRow {
   date_time: string;
   ticket_price: number;
   seats_available: number;
+  performers: string;
+  description: string;
   created_at: string;
   updated_at: string;
 }
@@ -40,6 +42,8 @@ export class EventRepository {
       dateTime: row.date_time,
       ticketPrice: Number(row.ticket_price),
       seatsAvailable: Number(row.seats_available),
+      performers: row.performers || '',
+      description: row.description || '',
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
@@ -70,8 +74,9 @@ export class EventRepository {
     const params: (string | number)[] = [];
 
     if (filters.name) {
-      conditions.push('LOWER(name) LIKE ?');
-      params.push(`%${filters.name.toLowerCase().trim()}%`);
+      const term = `%${filters.name.toLowerCase().trim()}%`;
+      conditions.push('(LOWER(name) LIKE ? OR LOWER(performers) LIKE ? OR LOWER(description) LIKE ?)');
+      params.push(term, term, term);
     }
     if (filters.venue) {
       conditions.push('LOWER(venue) LIKE ?');
@@ -114,10 +119,12 @@ export class EventRepository {
     dateTime: string;
     ticketPrice: number;
     seatsAvailable: number;
+    performers?: string;
+    description?: string;
   }): EventRecord {
     const stmt = this.db.prepare(`
-      INSERT INTO events (event_code, name, venue, category, date_time, ticket_price, seats_available)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO events (event_code, name, venue, category, date_time, ticket_price, seats_available, performers, description)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const result = stmt.run(
       input.eventCode.trim(),
@@ -126,7 +133,9 @@ export class EventRepository {
       input.category.trim().toLowerCase(),
       input.dateTime,
       input.ticketPrice,
-      input.seatsAvailable
+      input.seatsAvailable,
+      (input.performers ?? '').trim(),
+      (input.description ?? '').trim()
     );
     const created = this.findById(Number(result.lastInsertRowid));
     if (!created) {
@@ -145,6 +154,8 @@ export class EventRepository {
       dateTime: string;
       ticketPrice: number;
       seatsAvailable: number;
+      performers: string;
+      description: string;
     }>
   ): EventRecord | null {
     const existing = this.findById(id);
@@ -161,6 +172,8 @@ export class EventRepository {
           date_time = ?,
           ticket_price = ?,
           seats_available = ?,
+          performers = ?,
+          description = ?,
           updated_at = datetime('now')
       WHERE id = ?
     `);
@@ -173,6 +186,8 @@ export class EventRepository {
       input.dateTime !== undefined ? input.dateTime : existing.dateTime,
       input.ticketPrice !== undefined ? input.ticketPrice : existing.ticketPrice,
       input.seatsAvailable !== undefined ? input.seatsAvailable : existing.seatsAvailable,
+      input.performers !== undefined ? input.performers.trim() : existing.performers,
+      input.description !== undefined ? input.description.trim() : existing.description,
       id
     );
 

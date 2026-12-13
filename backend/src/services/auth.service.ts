@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
 import { UserRepository } from '../repositories/user.repository';
 import { AuthTokenPayload, PublicUser, User, UserRole } from '../types';
-import { ConflictError, UnauthorizedError } from '../utils/errors';
+import { ConflictError, NotFoundError, UnauthorizedError } from '../utils/errors';
 
 export interface AuthResult {
   token: string;
@@ -22,6 +22,11 @@ export class AuthService {
       name: user.name,
       email: user.email,
       role: user.role,
+      phone: user.phone,
+      city: user.city,
+      interests: user.interests,
+      whatsappOptIn: user.whatsappOptIn,
+      notifyUpcoming: user.notifyUpcoming,
       createdAt: user.createdAt,
     };
   }
@@ -41,6 +46,11 @@ export class AuthService {
     name: string;
     email: string;
     password: string;
+    phone: string;
+    city?: string;
+    interests?: string[];
+    whatsappOptIn?: boolean;
+    notifyUpcoming?: boolean;
     role?: UserRole;
   }): Promise<AuthResult> {
     const normalizedEmail = input.email.toLowerCase().trim();
@@ -55,12 +65,43 @@ export class AuthService {
       email: normalizedEmail,
       passwordHash,
       role: input.role ?? 'user',
+      phone: input.phone,
+      city: input.city,
+      interests: input.interests,
+      whatsappOptIn: input.whatsappOptIn,
+      notifyUpcoming: input.notifyUpcoming,
     });
 
     return {
       token: this.signToken(user),
       user: this.toPublicUser(user),
     };
+  }
+
+  getProfile(userId: number): PublicUser {
+    const user = this.userRepo.findById(userId);
+    if (!user) {
+      throw new NotFoundError('User not found');
+    }
+    return this.toPublicUser(user);
+  }
+
+  updateProfile(
+    userId: number,
+    input: Partial<{
+      name: string;
+      phone: string;
+      city: string;
+      interests: string[];
+      whatsappOptIn: boolean;
+      notifyUpcoming: boolean;
+    }>
+  ): PublicUser {
+    const updated = this.userRepo.updateProfile(userId, input);
+    if (!updated) {
+      throw new NotFoundError('User not found');
+    }
+    return this.toPublicUser(updated);
   }
 
   async login(input: { email: string; password: string }): Promise<AuthResult> {

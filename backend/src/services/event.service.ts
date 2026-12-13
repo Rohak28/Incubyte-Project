@@ -16,6 +16,8 @@ export class EventService {
     dateTime: string;
     ticketPrice: number;
     seatsAvailable: number;
+    performers?: string;
+    description?: string;
   }): EventRecord {
     const existing = this.eventRepo.findByEventCode(input.eventCode);
     if (existing) {
@@ -43,6 +45,8 @@ export class EventService {
       dateTime: string;
       ticketPrice: number;
       seatsAvailable: number;
+      performers: string;
+      description: string;
     }>
   ): EventRecord {
     const existing = this.eventRepo.findById(id);

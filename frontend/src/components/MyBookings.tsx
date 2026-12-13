@@ -1,15 +1,16 @@
 import React, { useState } from 'react';
 import { Calendar, MapPin, QrCode, Ticket, XCircle } from 'lucide-react';
-import { BookingItem } from '../types';
+import { BookingItem, User } from '../types';
 import { getEventImage } from '../utils/eventImages';
 import { ETicketModal } from './ETicketModal';
 
 interface MyBookingsProps {
   bookings: BookingItem[];
+  user?: User | null;
   onCancel: (bookingId: number) => Promise<void>;
 }
 
-export const MyBookings: React.FC<MyBookingsProps> = ({ bookings, onCancel }) => {
+export const MyBookings: React.FC<MyBookingsProps> = ({ bookings, user, onCancel }) => {
   const [selectedTicket, setSelectedTicket] = useState<BookingItem | null>(null);
 
   if (bookings.length === 0) {
@@ -121,6 +122,7 @@ export const MyBookings: React.FC<MyBookingsProps> = ({ bookings, onCancel }) =>
       {selectedTicket && (
         <ETicketModal
           booking={selectedTicket}
+          user={user}
           onClose={() => setSelectedTicket(null)}
         />
       )}

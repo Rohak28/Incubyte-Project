@@ -9,6 +9,15 @@ const bookTicketsSchema = z.object({
     .number({ invalid_type_error: 'Tickets must be a whole number' })
     .int('Tickets must be a whole number')
     .min(1, 'At least 1 ticket must be booked'),
+  attendeeName: z.string().trim().min(2).max(100).optional(),
+  attendeePhone: z
+    .string()
+    .trim()
+    .refine((val) => {
+      const digits = val.replace(/\D/g, '');
+      return digits.length >= 7 && digits.length <= 15;
+    }, 'Valid phone / WhatsApp number is required')
+    .optional(),
 });
 
 function parseId(raw: string | string[], label: string): number {
@@ -33,7 +42,10 @@ export class BookingController {
       }
       const eventId = parseId(req.params.id, 'event');
       const parsed = bookTicketsSchema.parse(req.body);
-      const booking = this.bookingService.bookTickets(req.user.userId, eventId, parsed.tickets);
+      const booking = this.bookingService.bookTickets(req.user.userId, eventId, parsed.tickets, {
+        attendeeName: parsed.attendeeName,
+        attendeePhone: parsed.attendeePhone,
+      });
       res.status(201).json({ booking });
     } catch (error) {
       next(error);

@@ -25,6 +25,11 @@ export function createDatabase(dbPath: string): DatabaseSync {
       email TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
+      phone TEXT NOT NULL DEFAULT '',
+      city TEXT NOT NULL DEFAULT '',
+      interests TEXT NOT NULL DEFAULT '[]',
+      whatsapp_opt_in INTEGER NOT NULL DEFAULT 1,
+      notify_upcoming INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -37,6 +42,8 @@ export function createDatabase(dbPath: string): DatabaseSync {
       date_time TEXT NOT NULL,
       ticket_price REAL NOT NULL CHECK (ticket_price >= 0),
       seats_available INTEGER NOT NULL CHECK (seats_available >= 0),
+      performers TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -47,6 +54,8 @@ export function createDatabase(dbPath: string): DatabaseSync {
       event_id INTEGER NOT NULL,
       tickets INTEGER NOT NULL CHECK (tickets >= 1),
       total_price REAL NOT NULL CHECK (total_price >= 0),
+      attendee_name TEXT NOT NULL DEFAULT '',
+      attendee_phone TEXT NOT NULL DEFAULT '',
       booked_at TEXT NOT NULL DEFAULT (datetime('now')),
       status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled')),
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
@@ -54,5 +63,38 @@ export function createDatabase(dbPath: string): DatabaseSync {
     );
   `);
 
+  ensureColumns(db, 'users', [
+    { name: 'phone', definition: "TEXT NOT NULL DEFAULT ''" },
+    { name: 'city', definition: "TEXT NOT NULL DEFAULT ''" },
+    { name: 'interests', definition: "TEXT NOT NULL DEFAULT '[]'" },
+    { name: 'whatsapp_opt_in', definition: 'INTEGER NOT NULL DEFAULT 1' },
+    { name: 'notify_upcoming', definition: 'INTEGER NOT NULL DEFAULT 1' },
+  ]);
+
+  ensureColumns(db, 'events', [
+    { name: 'performers', definition: "TEXT NOT NULL DEFAULT ''" },
+    { name: 'description', definition: "TEXT NOT NULL DEFAULT ''" },
+  ]);
+
+  ensureColumns(db, 'bookings', [
+    { name: 'attendee_name', definition: "TEXT NOT NULL DEFAULT ''" },
+    { name: 'attendee_phone', definition: "TEXT NOT NULL DEFAULT ''" },
+  ]);
+
   return db;
+}
+
+function ensureColumns(
+  db: DatabaseSync,
+  table: string,
+  columns: Array<{ name: string; definition: string }>
+): void {
+  const existingRows = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+  const existingNames = new Set(existingRows.map((col) => col.name));
+
+  for (const col of columns) {
+    if (!existingNames.has(col.name)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${col.name} ${col.definition};`);
+    }
+  }
 }

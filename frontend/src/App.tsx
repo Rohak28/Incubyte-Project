@@ -1,19 +1,25 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Bell,
   Calendar,
   LogOut,
   Plus,
   Search,
+  Sparkles,
   Ticket,
   RotateCcw,
   SlidersHorizontal,
+  User as UserIcon,
 } from 'lucide-react';
 import { api } from './api/client';
 import { AdminEventModal } from './components/AdminEventModal';
 import { AuthForm } from './components/AuthForm';
 import { BookModal } from './components/BookModal';
+import { ETicketModal } from './components/ETicketModal';
 import { EventCard } from './components/EventCard';
+import { EventDetailsModal } from './components/EventDetailsModal';
 import { MyBookings } from './components/MyBookings';
+import { ProfileModal } from './components/ProfileModal';
 import { BookingItem, EventFilters, EventItem, User } from './types';
 
 export function App() {
@@ -45,8 +51,12 @@ export function App() {
   const [sortBy, setSortBy] = useState<'date' | 'price-asc' | 'price-desc' | 'seats'>('date');
 
   const [bookingEvent, setBookingEvent] = useState<EventItem | null>(null);
+  const [detailsEvent, setDetailsEvent] = useState<EventItem | null>(null);
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [justBookedTicket, setJustBookedTicket] = useState<BookingItem | null>(null);
+  const [showNotifications, setShowNotifications] = useState(false);
 
   const showNotice = (type: 'success' | 'error', text: string) => {
     setBanner({ type, text });
@@ -148,10 +158,45 @@ export function App() {
     loadEvents(empty, 'upcoming');
   };
 
-  const handleBookConfirm = async (eventId: number, tickets: number) => {
-    await api.bookTickets(token, eventId, tickets);
-    showNotice('success', `Successfully booked ${tickets} ticket(s)!`);
+  const handleBookConfirm = async (
+    eventId: number,
+    tickets: number,
+    attendee: { attendeeName: string; attendeePhone: string }
+  ) => {
+    const res = await api.bookTickets(token, eventId, tickets, attendee);
+    const bookedEvent = events.find((e) => e.id === eventId);
+    if (bookedEvent) {
+      setJustBookedTicket({
+        ...res.booking,
+        eventCode: bookedEvent.eventCode,
+        eventName: bookedEvent.name,
+        venue: bookedEvent.venue,
+        category: bookedEvent.category,
+        eventDateTime: bookedEvent.dateTime,
+        ticketPrice: bookedEvent.ticketPrice,
+        performers: bookedEvent.performers,
+        description: bookedEvent.description,
+      });
+    }
+    showNotice(
+      'success',
+      `Booked ${tickets} ticket(s)! Download your PDF or send it to WhatsApp (${attendee.attendeePhone}).`
+    );
     await loadEvents(filters);
+  };
+
+  const handleSaveProfile = async (payload: {
+    name: string;
+    phone: string;
+    city: string;
+    interests: string[];
+    whatsappOptIn: boolean;
+    notifyUpcoming: boolean;
+  }) => {
+    const res = await api.updateProfile(token, payload);
+    localStorage.setItem('user', JSON.stringify(res.user));
+    setUser(res.user);
+    showNotice('success', 'Profile & notification preferences updated.');
   };
 
   const handleCancelBooking = async (bookingId: number) => {
@@ -172,6 +217,8 @@ export function App() {
     dateTime: string;
     ticketPrice: number;
     seatsAvailable: number;
+    performers?: string;
+    description?: string;
   }) => {
     if (editingEvent) {
       await api.updateEvent(token, editingEvent.id, payload);
@@ -248,8 +295,34 @@ export function App() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-2 text-sm">
+          <div className="flex items-center gap-2.5 relative">
+            {user.notifyUpcoming && (
+              <button
+                type="button"
+                onClick={() => setShowNotifications((v) => !v)}
+                className="relative p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition"
+                title="Upcoming Event Alerts"
+              >
+                <Bell className="w-4 h-4" />
+                {events.some(
+                  (e) =>
+                    new Date(e.dateTime).getTime() > Date.now() &&
+                    e.seatsAvailable > 0 &&
+                    (user.interests?.length === 0 ||
+                      user.interests?.includes(e.category.toLowerCase()))
+                ) && (
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-indigo-600" />
+                )}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowProfileModal(true)}
+              className="hidden sm:flex items-center gap-2 text-sm px-2.5 py-1.5 rounded-lg hover:bg-slate-100 transition"
+              title="Edit Profile, WhatsApp No. & Interests"
+            >
+              <UserIcon className="w-4 h-4 text-indigo-600" />
               <span className="font-medium text-slate-800">{user.name}</span>
               <span
                 className={`px-2 py-0.5 rounded-full text-xs font-semibold uppercase ${
@@ -260,7 +333,7 @@ export function App() {
               >
                 {user.role}
               </span>
-            </div>
+            </button>
             <button
               type="button"
               onClick={handleLogout}
@@ -269,11 +342,84 @@ export function App() {
               <LogOut className="w-4 h-4" />
               <span className="hidden sm:inline">Sign Out</span>
             </button>
+
+            {showNotifications && (
+              <div className="absolute right-0 top-12 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-4 z-40">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Upcoming Alerts for You
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowNotifications(false)}
+                    className="text-xs text-indigo-600 font-semibold"
+                  >
+                    Close
+                  </button>
+                </div>
+                <div className="space-y-2 max-h-64 overflow-y-auto">
+                  {events
+                    .filter(
+                      (e) =>
+                        new Date(e.dateTime).getTime() > Date.now() &&
+                        e.seatsAvailable > 0 &&
+                        (user.interests?.length === 0 ||
+                          user.interests?.includes(e.category.toLowerCase()))
+                    )
+                    .slice(0, 4)
+                    .map((e) => (
+                      <button
+                        key={e.id}
+                        type="button"
+                        onClick={() => {
+                          setShowNotifications(false);
+                          setDetailsEvent(e);
+                        }}
+                        className="w-full text-left p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-100 transition"
+                      >
+                        <p className="text-xs font-bold text-slate-900 truncate">{e.name}</p>
+                        {e.performers && (
+                          <p className="text-[11px] text-indigo-600 truncate">{e.performers}</p>
+                        )}
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          {new Date(e.dateTime).toLocaleDateString()} • {e.seatsAvailable} seats left
+                        </p>
+                      </button>
+                    ))}
+                  {events.filter(
+                    (e) =>
+                      new Date(e.dateTime).getTime() > Date.now() &&
+                      e.seatsAvailable > 0 &&
+                      (user.interests?.length === 0 ||
+                        user.interests?.includes(e.category.toLowerCase()))
+                  ).length === 0 && (
+                    <p className="text-xs text-slate-500 py-2">
+                      No upcoming events matching your interests right now.
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </header>
 
       <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1">
+        {!user.phone && (
+          <div className="mb-6 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-amber-900">
+              <strong>Add your WhatsApp / Phone number</strong> to receive E-Tickets and upcoming event alerts.
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowProfileModal(true)}
+              className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition"
+            >
+              Complete Profile
+            </button>
+          </div>
+        )}
+
         {banner && (
           <div
             className={`mb-6 rounded-xl px-4 py-3 text-sm font-medium border ${
@@ -404,7 +550,7 @@ export function App() {
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
                   <input
                     type="text"
-                    placeholder="Search event name..."
+                    placeholder="Search event, artist, or team..."
                     value={filters.name || ''}
                     onChange={(e) => setFilters({ ...filters, name: e.target.value })}
                     className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
@@ -501,6 +647,43 @@ export function App() {
               )}
             </form>
 
+            {/* Personalized Recommendations Strip */}
+            {user.notifyUpcoming &&
+              user.interests &&
+              user.interests.length > 0 &&
+              events.some(
+                (e) =>
+                  new Date(e.dateTime).getTime() > Date.now() &&
+                  e.seatsAvailable > 0 &&
+                  user.interests.includes(e.category.toLowerCase())
+              ) && (
+                <div className="rounded-2xl bg-gradient-to-r from-indigo-50 via-violet-50 to-emerald-50 border border-indigo-100 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 text-sm text-slate-800">
+                    <Sparkles className="w-4 h-4 text-indigo-600 shrink-0" />
+                    <span>
+                      <strong>Picked for your interests:</strong>{' '}
+                      {events
+                        .filter(
+                          (e) =>
+                            new Date(e.dateTime).getTime() > Date.now() &&
+                            e.seatsAvailable > 0 &&
+                            user.interests.includes(e.category.toLowerCase())
+                        )
+                        .slice(0, 2)
+                        .map((e) => e.name)
+                        .join(' • ')}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowProfileModal(true)}
+                    className="text-xs font-semibold text-indigo-700 hover:underline"
+                  >
+                    Manage Interests
+                  </button>
+                </div>
+              )}
+
             {/* Events Grid */}
             {loading ? (
               <div className="text-center py-12 text-slate-500 text-sm">
@@ -557,6 +740,7 @@ export function App() {
                         event={evt}
                         isAdmin={isAdmin}
                         onBook={setBookingEvent}
+                        onViewDetails={setDetailsEvent}
                         onEdit={setEditingEvent}
                         onDelete={handleDeleteEvent}
                         onAddSeats={handleAddSeats}
@@ -579,7 +763,7 @@ export function App() {
                 Loading bookings...
               </div>
             ) : (
-              <MyBookings bookings={bookings} onCancel={handleCancelBooking} />
+              <MyBookings bookings={bookings} user={user} onCancel={handleCancelBooking} />
             )}
           </div>
         )}
@@ -588,8 +772,33 @@ export function App() {
       {bookingEvent && (
         <BookModal
           event={bookingEvent}
+          user={user}
           onClose={() => setBookingEvent(null)}
           onConfirm={handleBookConfirm}
+        />
+      )}
+
+      {detailsEvent && (
+        <EventDetailsModal
+          event={detailsEvent}
+          onClose={() => setDetailsEvent(null)}
+          onBook={setBookingEvent}
+        />
+      )}
+
+      {justBookedTicket && (
+        <ETicketModal
+          booking={justBookedTicket}
+          user={user}
+          onClose={() => setJustBookedTicket(null)}
+        />
+      )}
+
+      {showProfileModal && (
+        <ProfileModal
+          user={user}
+          onClose={() => setShowProfileModal(false)}
+          onSave={handleSaveProfile}
         />
       )}
 

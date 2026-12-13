@@ -29,7 +29,17 @@ async function request<T>(
 }
 
 export const api = {
-  register(payload: { name: string; email: string; password: string; role?: UserRole }) {
+  register(payload: {
+    name: string;
+    email: string;
+    password: string;
+    phone: string;
+    city?: string;
+    interests?: string[];
+    whatsappOptIn?: boolean;
+    notifyUpcoming?: boolean;
+    role?: UserRole;
+  }) {
     return request<{ token: string; user: User }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -41,6 +51,28 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  },
+
+  getProfile(token: string) {
+    return request<{ user: User }>('/auth/me', {}, token);
+  },
+
+  updateProfile(
+    token: string,
+    payload: Partial<{
+      name: string;
+      phone: string;
+      city: string;
+      interests: string[];
+      whatsappOptIn: boolean;
+      notifyUpcoming: boolean;
+    }>
+  ) {
+    return request<{ user: User }>(
+      '/auth/profile',
+      { method: 'PUT', body: JSON.stringify(payload) },
+      token
+    );
   },
 
   getUpcomingEvents(token: string) {
@@ -72,6 +104,8 @@ export const api = {
       dateTime: string;
       ticketPrice: number;
       seatsAvailable: number;
+      performers?: string;
+      description?: string;
     }
   ) {
     return request<{ event: EventItem }>(
@@ -92,6 +126,8 @@ export const api = {
       dateTime: string;
       ticketPrice: number;
       seatsAvailable: number;
+      performers: string;
+      description: string;
     }>
   ) {
     return request<{ event: EventItem }>(
@@ -113,10 +149,22 @@ export const api = {
     );
   },
 
-  bookTickets(token: string, eventId: number, tickets: number) {
+  bookTickets(
+    token: string,
+    eventId: number,
+    tickets: number,
+    attendee?: { attendeeName?: string; attendeePhone?: string }
+  ) {
     return request<{ booking: BookingItem }>(
       `/events/${eventId}/book`,
-      { method: 'POST', body: JSON.stringify({ tickets }) },
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          tickets,
+          ...(attendee?.attendeeName ? { attendeeName: attendee.attendeeName } : {}),
+          ...(attendee?.attendeePhone ? { attendeePhone: attendee.attendeePhone } : {}),
+        }),
+      },
       token
     );
   },

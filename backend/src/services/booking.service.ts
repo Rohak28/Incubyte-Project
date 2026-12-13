@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { BookingRepository } from '../repositories/booking.repository';
 import { EventRepository } from '../repositories/event.repository';
+import { UserRepository } from '../repositories/user.repository';
 import { BookingRecord, BookingWithEvent } from '../types';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../utils/errors';
 
@@ -11,7 +12,8 @@ export class BookingService {
   constructor(
     private readonly db: DatabaseSync,
     private readonly bookingRepo: BookingRepository,
-    private readonly eventRepo: EventRepository
+    private readonly eventRepo: EventRepository,
+    private readonly userRepo?: UserRepository
   ) {}
 
   private runInTransaction<T>(fn: () => T): T {
@@ -26,10 +28,19 @@ export class BookingService {
     }
   }
 
-  bookTickets(userId: number, eventId: number, tickets: number): BookingRecord {
+  bookTickets(
+    userId: number,
+    eventId: number,
+    tickets: number,
+    attendee?: { attendeeName?: string; attendeePhone?: string }
+  ): BookingRecord {
     if (!Number.isInteger(tickets) || tickets < 1) {
       throw new BadRequestError('Number of tickets must be a whole number of at least 1');
     }
+
+    const user = this.userRepo?.findById(userId);
+    const attendeeName = attendee?.attendeeName?.trim() || user?.name || '';
+    const attendeePhone = attendee?.attendeePhone?.trim() || user?.phone || '';
 
     return this.runInTransaction(() => {
       const event = this.eventRepo.findById(eventId);
@@ -58,6 +69,8 @@ export class BookingService {
         eventId,
         tickets,
         totalPrice,
+        attendeeName,
+        attendeePhone,
       });
     });
   }

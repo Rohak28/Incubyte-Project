@@ -24,6 +24,7 @@ describe('Bookings & Seats API', () => {
         name: 'Admin',
         email: 'admin@book.com',
         password: 'Password123!',
+        phone: '+1 555 010 0001',
         role: 'admin',
       })
     ).body.token;
@@ -33,6 +34,7 @@ describe('Bookings & Seats API', () => {
         name: 'Alice',
         email: 'alice@book.com',
         password: 'Password123!',
+        phone: '+1 555 010 0002',
       })
     ).body.token;
 
@@ -41,6 +43,7 @@ describe('Bookings & Seats API', () => {
         name: 'Bob',
         email: 'bob@book.com',
         password: 'Password123!',
+        phone: '+1 555 010 0003',
       })
     ).body.token;
   });

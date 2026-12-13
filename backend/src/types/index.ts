@@ -6,6 +6,11 @@ export interface User {
   email: string;
   passwordHash: string;
   role: UserRole;
+  phone: string;
+  city: string;
+  interests: string[];
+  whatsappOptIn: boolean;
+  notifyUpcoming: boolean;
   createdAt: string;
 }
 
@@ -14,6 +19,11 @@ export interface PublicUser {
   name: string;
   email: string;
   role: UserRole;
+  phone: string;
+  city: string;
+  interests: string[];
+  whatsappOptIn: boolean;
+  notifyUpcoming: boolean;
   createdAt: string;
 }
 
@@ -34,6 +44,8 @@ export interface EventRecord {
   dateTime: string;
   ticketPrice: number;
   seatsAvailable: number;
+  performers: string;
+  description: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -46,6 +58,8 @@ export interface BookingRecord {
   eventId: number;
   tickets: number;
   totalPrice: number;
+  attendeeName: string;
+  attendeePhone: string;
   bookedAt: string;
   status: BookingStatus;
 }
@@ -57,4 +71,6 @@ export interface BookingWithEvent extends BookingRecord {
   category: string;
   eventDateTime: string;
   ticketPrice: number;
+  performers: string;
+  description: string;
 }

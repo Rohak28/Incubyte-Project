@@ -36,7 +36,7 @@ export function createApp(db: DatabaseSync): Express {
 
   const authService = new AuthService(userRepo);
   const eventService = new EventService(eventRepo);
-  const bookingService = new BookingService(db, bookingRepo, eventRepo);
+  const bookingService = new BookingService(db, bookingRepo, eventRepo, userRepo);
 
   const authController = new AuthController(authService);
   const eventController = new EventController(eventService);

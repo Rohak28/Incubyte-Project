@@ -22,6 +22,7 @@ describe('Events API (/api/events)', () => {
       name: 'Admin',
       email: 'admin@events.com',
       password: 'Password123!',
+      phone: '+1 555 010 0001',
       role: 'admin',
     });
     adminToken = adminRes.body.token;
@@ -30,6 +31,7 @@ describe('Events API (/api/events)', () => {
       name: 'Regular User',
       email: 'user@events.com',
       password: 'Password123!',
+      phone: '+1 555 010 0002',
       role: 'user',
     });
     userToken = userRes.body.token;
@@ -54,6 +56,8 @@ describe('Events API (/api/events)', () => {
           dateTime: futureDate(10),
           ticketPrice: 75.5,
           seatsAvailable: 200,
+          performers: 'India vs England • T20 Match',
+          description: 'Floodlit international match with fan zone.',
         });
 
       expect(res.status).toBe(201);
@@ -64,6 +68,8 @@ describe('Events API (/api/events)', () => {
         category: 'concert',
         ticketPrice: 75.5,
         seatsAvailable: 200,
+        performers: 'India vs England • T20 Match',
+        description: 'Floodlit international match with fan zone.',
       });
       expect(res.body.event.id).toBeTypeOf('number');
     });

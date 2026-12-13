@@ -5,6 +5,11 @@ export interface User {
   name: string;
   email: string;
   role: UserRole;
+  phone: string;
+  city: string;
+  interests: string[];
+  whatsappOptIn: boolean;
+  notifyUpcoming: boolean;
   createdAt: string;
 }
 
@@ -17,6 +22,8 @@ export interface EventItem {
   dateTime: string;
   ticketPrice: number;
   seatsAvailable: number;
+  performers: string;
+  description: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -27,6 +34,8 @@ export interface BookingItem {
   eventId: number;
   tickets: number;
   totalPrice: number;
+  attendeeName: string;
+  attendeePhone: string;
   bookedAt: string;
   status: 'confirmed' | 'cancelled';
   eventCode: string;
@@ -35,6 +44,8 @@ export interface BookingItem {
   category: string;
   eventDateTime: string;
   ticketPrice: number;
+  performers: string;
+  description: string;
 }
 
 export interface EventFilters {

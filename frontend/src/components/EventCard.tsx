@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, MapPin, Users, Pencil, Trash2, PlusCircle, Ticket } from 'lucide-react';
+import { Calendar, Info, MapPin, Mic2, Users, Pencil, Trash2, PlusCircle, Ticket } from 'lucide-react';
 import { EventItem } from '../types';
 import { getEventImage } from '../utils/eventImages';
 
@@ -7,6 +7,7 @@ interface EventCardProps {
   event: EventItem;
   isAdmin: boolean;
   onBook: (event: EventItem) => void;
+  onViewDetails: (event: EventItem) => void;
   onEdit: (event: EventItem) => void;
   onDelete: (event: EventItem) => void;
   onAddSeats: (event: EventItem) => void;
@@ -23,6 +24,7 @@ export const EventCard: React.FC<EventCardProps> = ({
   event,
   isAdmin,
   onBook,
+  onViewDetails,
   onEdit,
   onDelete,
   onAddSeats,
@@ -99,9 +101,25 @@ export const EventCard: React.FC<EventCardProps> = ({
 
         {/* Details */}
         <div className="p-5">
-          <h3 className="text-lg font-bold text-slate-900 mb-3 line-clamp-1 group-hover:text-indigo-600 transition-colors">
+          <h3
+            onClick={() => onViewDetails(event)}
+            className="text-lg font-bold text-slate-900 mb-1.5 line-clamp-1 group-hover:text-indigo-600 transition-colors cursor-pointer"
+          >
             {event.name}
           </h3>
+
+          {event.performers && (
+            <p className="text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-lg px-2.5 py-1 mb-2.5 flex items-center gap-1.5 line-clamp-1">
+              <Mic2 className="w-3.5 h-3.5 shrink-0 text-indigo-500" />
+              <span className="truncate">{event.performers}</span>
+            </p>
+          )}
+
+          {event.description && (
+            <p className="text-xs text-slate-500 mb-3 line-clamp-2 leading-relaxed">
+              {event.description}
+            </p>
+          )}
 
           <div className="space-y-2 text-sm text-slate-600">
             <div className="flex items-center gap-2">
@@ -131,19 +149,30 @@ export const EventCard: React.FC<EventCardProps> = ({
 
       {/* Footer Actions */}
       <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 space-y-2.5">
-        <button
-          type="button"
-          disabled={cannotBook}
-          onClick={() => onBook(event)}
-          className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition ${
-            cannotBook
-              ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
-              : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm'
-          }`}
-        >
-          <Ticket className="w-4 h-4" />
-          {isPast ? 'Event Started' : isSoldOut ? 'Sold Out' : 'Book Tickets'}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onViewDetails(event)}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-600 transition"
+            title="Event Details & Lineup"
+          >
+            <Info className="w-4 h-4" />
+            Details
+          </button>
+          <button
+            type="button"
+            disabled={cannotBook}
+            onClick={() => onBook(event)}
+            className={`flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition ${
+              cannotBook
+                ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm'
+            }`}
+          >
+            <Ticket className="w-4 h-4" />
+            {isPast ? 'Event Started' : isSoldOut ? 'Sold Out' : 'Book Tickets'}
+          </button>
+        </div>
 
         {isAdmin && (
           <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/80">

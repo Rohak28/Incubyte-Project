@@ -7,6 +7,8 @@ interface BookingRow {
   event_id: number;
   tickets: number;
   total_price: number;
+  attendee_name: string;
+  attendee_phone: string;
   booked_at: string;
   status: BookingStatus;
 }
@@ -18,6 +20,8 @@ interface BookingWithEventRow extends BookingRow {
   category: string;
   event_date_time: string;
   ticket_price: number;
+  performers: string;
+  description: string;
 }
 
 /**
@@ -33,6 +37,8 @@ export class BookingRepository {
       eventId: Number(row.event_id),
       tickets: Number(row.tickets),
       totalPrice: Number(row.total_price),
+      attendeeName: row.attendee_name || '',
+      attendeePhone: row.attendee_phone || '',
       bookedAt: row.booked_at,
       status: row.status,
     };
@@ -47,6 +53,8 @@ export class BookingRepository {
       category: row.category,
       eventDateTime: row.event_date_time,
       ticketPrice: Number(row.ticket_price),
+      performers: row.performers || '',
+      description: row.description || '',
     };
   }
 
@@ -65,7 +73,9 @@ export class BookingRepository {
         e.venue,
         e.category,
         e.date_time AS event_date_time,
-        e.ticket_price
+        e.ticket_price,
+        e.performers,
+        e.description
       FROM bookings b
       INNER JOIN events e ON e.id = b.event_id
       WHERE b.user_id = ?
@@ -80,17 +90,21 @@ export class BookingRepository {
     eventId: number;
     tickets: number;
     totalPrice: number;
+    attendeeName?: string;
+    attendeePhone?: string;
   }): BookingRecord {
     const bookedAt = new Date().toISOString();
     const stmt = this.db.prepare(`
-      INSERT INTO bookings (user_id, event_id, tickets, total_price, booked_at, status)
-      VALUES (?, ?, ?, ?, ?, 'confirmed')
+      INSERT INTO bookings (user_id, event_id, tickets, total_price, attendee_name, attendee_phone, booked_at, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmed')
     `);
     const result = stmt.run(
       input.userId,
       input.eventId,
       input.tickets,
       input.totalPrice,
+      (input.attendeeName ?? '').trim(),
+      (input.attendeePhone ?? '').trim(),
       bookedAt
     );
     const created = this.findById(Number(result.lastInsertRowid));
